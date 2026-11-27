@@ -1,0 +1,245 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Contractor Estimation Tool</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Overpass:wght@400;600;800&display=swap" rel="stylesheet">
+<style>
+/* VOICE: plain, exact, working tool for site engineers and contractors.
+   IDEA: a measurement book / abstract sheet - ruled lines, totals in the margin.
+   PICTURE: the live result, large, beside the inputs.
+   COLOUR and TYPE: survey-map palette, Overpass.
+   LAYOUT: tabs on top, inputs left, result right; stacks on phones. */
+:root{color-scheme:light dark;--bg:light-dark(#fbfbf2,#0d1c24);--panel:light-dark(#ffffff,#13262f);--ink:light-dark(#13242e,#e8efe9);--soft:light-dark(#5b6b72,#9fb2b8);--line:light-dark(#d9dccb,#24404b);--sea:light-dark(#bfe3ee,#173845);--brown:light-dark(#a8551b,#e39a5f);--mag:#d6127e}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Overpass,system-ui,sans-serif;overflow-x:clip}
+header{background:var(--sea);padding:22px max(5vw,16px) 0}
+h1{font-size:clamp(26px,5vw,40px);line-height:1.05;margin:0 0 6px;font-weight:800;text-wrap:balance}
+header p{margin:0 0 16px;color:var(--soft);max-width:62ch}
+nav{display:flex;gap:4px;overflow-x:auto}
+nav button{flex:none;border:0;background:transparent;color:var(--ink);font:600 16px Overpass,sans-serif;padding:12px 16px;min-height:44px;border-radius:10px 10px 0 0;cursor:pointer}
+nav button[aria-selected=true]{background:var(--bg);color:var(--brown)}
+main{max-width:1240px;margin:0 auto;padding:clamp(18px,3vw,40px) max(5vw,16px)}
+section[hidden]{display:none}
+.grid{display:grid;grid-template-columns:minmax(0,1.4fr) minmax(0,1fr);gap:24px;align-items:start}
+@media(max-width:820px){.grid{grid-template-columns:minmax(0,1fr)}}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:18px}
+h2{font-size:20px;margin:0 0 10px}
+h3{font-size:16px;margin:18px 0 8px;color:var(--brown)}
+label{display:block;font-size:14px;color:var(--soft);margin:10px 0 4px}
+input,select{width:100%;font:16px Overpass,sans-serif;padding:10px;min-height:44px;border:1px solid var(--line);border-radius:8px;background:var(--bg);color:var(--ink)}
+input:focus,select:focus,button:focus-visible{outline:3px solid var(--mag);outline-offset:1px}
+input.n{text-align:right}
+.row2{display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:10px}
+table{width:100%;border-collapse:collapse;font-size:15px}
+th,td{padding:7px 6px;border-bottom:1px solid var(--line);text-align:left;vertical-align:top}
+th{font-size:13px;color:var(--soft);font-weight:600}
+td.n,th.n{text-align:right;white-space:nowrap}
+td input{min-height:40px;padding:6px 8px;font-size:15px}
+tr.tot td{font-weight:800;border-top:2px solid var(--ink)}
+.btns{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px}
+.btn{border:1px solid var(--ink);background:transparent;color:var(--ink);font:600 15px Overpass,sans-serif;padding:10px 14px;min-height:44px;border-radius:8px;cursor:pointer}
+.btn.p{background:var(--ink);color:var(--bg)}
+.x{border:0;background:transparent;color:var(--soft);font-size:20px;min-width:40px;min-height:40px;cursor:pointer}
+.big{font-size:clamp(30px,6vw,48px);font-weight:800;line-height:1.05;margin:4px 0 6px;white-space:nowrap}
+.big.neg{color:var(--mag)}
+.kv{display:flex;justify-content:space-between;gap:10px;padding:6px 0;border-bottom:1px dashed var(--line)}
+.kv b{white-space:nowrap}
+.note{font-size:13px;color:var(--soft)}
+.scroll{overflow-x:auto}
+footer{padding:24px max(5vw,16px);color:var(--soft);font-size:13px;border-top:1px solid var(--line)}
+#toast{position:fixed;left:50%;bottom:20px;transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:10px 16px;border-radius:8px;opacity:0;transition:opacity .2s}
+#toast.on{opacity:1}
+@media(prefers-reduced-motion:reduce){#toast{transition:none}}
+@media(max-width:600px){table{font-size:13px}.stack thead{display:none}.stack tr{display:grid;padding-block:10px}.stack td{display:flow-root;border:0;padding:3px 0;padding-inline-start:8em;text-align:start}.stack td::before{content:attr(data-l);float:inline-start;width:7.5em;margin-inline-start:-8em;white-space:normal}.stack td:empty{display:none}}
+</style>
+<script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true})</script>
+</head>
+<body>
+<header>
+  <h1>Contractor Estimation Tool</h1>
+  <p>Free calculators for government civil works: bid capacity, line estimates and deviation statements. Everything is worked out on your phone; nothing is sent anywhere.</p>
+  <nav role="tablist">
+    <button role="tab" id="t-bid" aria-selected="true">Bid capacity</button>
+    <button role="tab" id="t-est" aria-selected="false">Line estimate</button>
+    <button role="tab" id="t-dev" aria-selected="false">Deviation statement</button>
+  </nav>
+</header>
+
+<main>
+<!-- BID CAPACITY -->
+<section id="p-bid">
+  <div class="grid">
+    <div class="card">
+      <h2>Bid capacity (A × N × M − B)</h2>
+      <h3>A — Value of works executed (last 5 financial years)</h3>
+      <div class="scroll"><table class="stack" id="turnT"><thead><tr><th>Financial year</th><th class="n">Value (Rs.)</th><th class="n">Update factor</th><th class="n">Updated value</th></tr></thead><tbody></tbody></table></div>
+      <div class="row2">
+        <div><label for="esc">Price-level update per year (%)</label><input id="esc" class="n" type="number" step="0.5" value="10"></div>
+        <div><label for="nYrs">N — Completion period (months)</label><input id="nYrs" class="n" type="number" value="6"></div>
+        <div><label for="mult">M — Multiplier (as per NIT)</label><select id="mult"><option>2</option><option>2.5</option><option>3</option></select></div>
+      </div>
+      <h3>B — Existing commitments (balance value of works on hand)</h3>
+      <div class="scroll"><table class="stack" id="commT"><thead><tr><th>Name of work</th><th class="n">Balance value (Rs.)</th><th></th></tr></thead><tbody></tbody></table></div>
+      <div class="btns"><button class="btn" id="addComm">+ Add work</button></div>
+      <p class="note">Check the formula, multiplier and update factor against your tender's NIT — departments differ.</p>
+    </div>
+    <div class="card">
+      <h2>Available bid capacity</h2>
+      <div class="big" id="bcOut">—</div>
+      <div id="bcSteps"></div>
+      <label for="tenderVal">Estimated value of the tender you want to bid (Rs.)</label>
+      <input id="tenderVal" class="n" type="number" placeholder="e.g. 15000000">
+      <p id="bcFit" class="note"></p>
+      <div class="btns"><button class="btn p" id="copyBid">Copy result</button></div>
+    </div>
+  </div>
+</section>
+
+<!-- LINE ESTIMATE -->
+<section id="p-est" hidden>
+  <div class="card" style="margin-bottom:20px">
+    <label for="estName">Name of work</label>
+    <input id="estName" placeholder="Development of junction at ...">
+  </div>
+  <div class="grid">
+    <div class="card">
+      <h2>Part A — Civil works</h2>
+      <div class="scroll"><table class="stack" id="itemT"><thead><tr><th>Description</th><th class="n">Qty</th><th>Unit</th><th class="n">Rate (Rs.)</th><th class="n">Amount</th><th></th></tr></thead><tbody></tbody></table></div>
+      <div class="btns"><button class="btn" id="addItem">+ Add item</button></div>
+      <h3>Lump-sum provisions in Part B</h3>
+      <div class="row2">
+        <div><label for="elecLS">Electrical deposits (Rs.)</label><input id="elecLS" class="n" type="number" value="0"></div>
+        <div><label for="unfLS">Unforeseen &amp; rounding off (Rs.)</label><input id="unfLS" class="n" type="number" value="0"></div>
+      </div>
+    </div>
+    <div class="card">
+      <h2>Total project cost</h2>
+      <div class="big" id="estOut">—</div>
+      <div class="scroll"><table id="partB"><thead><tr><th>Part B — Statutory &amp; other provisions</th><th class="n">Amount</th></tr></thead><tbody></tbody></table></div>
+      <p class="note">Part B rounded up to the next Rs. 1,000 (supervision to Rs. 10,000), in the Telangana line-estimate format.</p>
+      <div class="btns"><button class="btn p" id="copyEst">Copy estimate (paste into Excel)</button></div>
+    </div>
+  </div>
+</section>
+
+<!-- DEVIATION -->
+<section id="p-dev" hidden>
+  <div class="card" style="margin-bottom:20px">
+    <h2>Deviation statement</h2>
+    <div class="scroll"><table class="stack" id="devT"><thead><tr><th>Item</th><th>Unit</th><th class="n">Rate</th><th class="n">Agreement qty</th><th class="n">Executed qty</th><th class="n">Agreement amt</th><th class="n">Executed amt</th><th class="n">Excess</th><th class="n">Saving</th><th></th></tr></thead><tbody></tbody></table></div>
+    <div class="btns"><button class="btn" id="addDev">+ Add item</button><button class="btn p" id="copyDev">Copy statement</button></div>
+  </div>
+  <div class="card">
+    <h2>Net deviation</h2>
+    <div class="big" id="devOut">—</div>
+    <div id="devSum"></div>
+  </div>
+</section>
+</main>
+
+<footer>Open-source · MIT licence · Formulas are for guidance; always follow the conditions in your tender document.</footer>
+<div id="toast" role="status"></div>
+
+<script>
+{
+const $=id=>document.getElementById(id);
+const num=v=>{const n=parseFloat(v);return isFinite(n)?n:0};
+const rs=n=>'Rs. '+Math.round(n).toLocaleString('en-IN');
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const ceil=(n,s)=>Math.ceil(n/s)*s;
+const load=(k,d)=>{try{const v=localStorage.getItem('cet-'+k);return v?JSON.parse(v):d}catch(e){return d}};
+const save=(k,v)=>{try{localStorage.setItem('cet-'+k,JSON.stringify(v))}catch(e){}};
+const toast=m=>{const t=$('toast');t.textContent=m;t.classList.add('on');setTimeout(()=>t.classList.remove('on'),1600)};
+const copy=txt=>{navigator.clipboard.writeText(txt).then(()=>toast('Copied'),()=>toast('Copy blocked — select and copy manually'))};
+
+/* tabs */
+const tabs=['bid','est','dev'];
+const show=k=>{tabs.forEach(t=>{$('t-'+t).setAttribute('aria-selected',t===k);$('p-'+t).hidden=t!==k});save('tab',k)};
+tabs.forEach(t=>$('t-'+t).addEventListener('click',()=>show(t)));
+show(load('tab','bid'));
+
+/* ---------- BID CAPACITY ---------- */
+const fy=[];{const y=new Date().getMonth()>=3?new Date().getFullYear():new Date().getFullYear()-1;for(let i=5;i>=1;i--)fy.push((y-i)+'-'+String(y-i+1).slice(2))}
+let turn=load('turn',fy.map(f=>({fy:f,v:0})));
+let comm=load('comm',[{name:'Sample: Theme park, ward 183',v:15002994}]);
+const drawTurn=()=>{$('turnT').tBodies[0].innerHTML=turn.map((r,i)=>`<tr><td><input data-t="fy" data-i="${i}" value="${esc(r.fy)}"></td><td class="n"><input class="n" type="number" data-t="v" data-i="${i}" value="${r.v||''}"></td><td class="n" id="tf${i}"></td><td class="n" id="tu${i}"></td></tr>`).join('')};
+const drawComm=()=>{$('commT').tBodies[0].innerHTML=comm.map((r,i)=>`<tr><td><input data-c="name" data-i="${i}" value="${esc(r.name)}"></td><td class="n"><input class="n" type="number" data-c="v" data-i="${i}" value="${r.v||''}"></td><td><button class="x" data-cdel="${i}" aria-label="Remove">×</button></td></tr>`).join('')};
+const calcBid=()=>{
+  const e=num($('esc').value)/100,N=num($('nYrs').value)/12,M=num($('mult').value);
+  let A=0;turn.forEach((r,i)=>{const yrsBack=turn.length-i;const f=Math.pow(1+e,yrsBack);const u=num(r.v)*f;$('tf'+i).textContent=f.toFixed(3);$('tu'+i).textContent=rs(u);if(u>A)A=u});
+  const B=comm.reduce((s,r)=>s+num(r.v),0),cap=A*N*M-B;
+  $('bcOut').textContent=rs(cap);$('bcOut').classList.toggle('neg',cap<0);
+  $('bcSteps').innerHTML=[['A (highest updated year)',rs(A)],['N (years)',N.toFixed(2)],['M',M],['A × N × M',rs(A*N*M)],['B (existing commitments)',rs(B)]].map(([k,v])=>`<div class="kv"><span>${k}</span><b>${v}</b></div>`).join('');
+  const tv=num($('tenderVal').value);
+  $('bcFit').textContent=tv?(cap>=tv?'✓ Bid capacity is enough for this tender (spare '+rs(cap-tv)+').':'✗ Short by '+rs(tv-cap)+' for this tender.'):'';
+  save('turn',turn);save('comm',comm);save('bidSet',{e:$('esc').value,n:$('nYrs').value,m:$('mult').value});
+  return {A,N,M,B,cap};
+};
+{const s=load('bidSet',null);if(s){$('esc').value=s.e;$('nYrs').value=s.n;$('mult').value=s.m}}
+drawTurn();drawComm();calcBid();
+$('turnT').addEventListener('input',ev=>{const t=ev.target;if(t.dataset.t){turn[t.dataset.i][t.dataset.t]=t.value;calcBid()}});
+$('commT').addEventListener('input',ev=>{const t=ev.target;if(t.dataset.c){comm[t.dataset.i][t.dataset.c]=t.value;calcBid()}});
+$('commT').addEventListener('click',ev=>{const d=ev.target.dataset.cdel;if(d!==undefined){comm.splice(d,1);drawComm();calcBid()}});
+$('addComm').addEventListener('click',()=>{comm.push({name:'',v:0});drawComm();calcBid()});
+['esc','nYrs','mult','tenderVal'].forEach(id=>$(id).addEventListener('input',calcBid));
+$('copyBid').addEventListener('click',()=>{const r=calcBid();copy(`BID CAPACITY\nA = ${rs(r.A)}\nN = ${r.N.toFixed(2)} years\nM = ${r.M}\nB = ${rs(r.B)}\nAvailable bid capacity = A x N x M - B = ${rs(r.cap)}`)});
+
+/* ---------- LINE ESTIMATE ---------- */
+let items=load('items',[{d:'Sample: Pathways with paver blocks',q:500,u:'Sqm',r:1250},{d:'Sample: MS railing',q:120,u:'Rmt',r:3200},{d:'Sample: Landscaping with lawn',q:800,u:'Sqm',r:450}]);
+$('estName').value=load('estName','');
+{const s=load('ls',null);if(s){$('elecLS').value=s.e;$('unfLS').value=s.u}}
+const drawItems=()=>{$('itemT').tBodies[0].innerHTML=items.map((r,i)=>`<tr><td><input data-k="d" data-i="${i}" value="${esc(r.d)}"></td><td class="n"><input class="n" type="number" data-k="q" data-i="${i}" value="${r.q}"></td><td><input data-k="u" data-i="${i}" value="${esc(r.u)}"></td><td class="n"><input class="n" type="number" data-k="r" data-i="${i}" value="${r.r}"></td><td class="n" id="ia${i}"></td><td><button class="x" data-idel="${i}" aria-label="Remove">×</button></td></tr>`).join('')};
+const calcEst=()=>{
+  let A=0;items.forEach((r,i)=>{const a=num(r.q)*num(r.r);A+=a;$('ia'+i).textContent=rs(a)});
+  const L=[];const add=(k,v)=>{L.push([k,v]);return v};
+  const sg=add('Seigniorage charges @ 1%',ceil(A*0.01,1000));
+  add('Permit fee @ 80% of seigniorage',ceil(sg*0.8,1000));
+  add('DMF @ 30% over seigniorage',ceil(sg*0.3,1000));
+  add('SMET @ 2% over seigniorage',ceil(sg*0.02,1000));
+  add('NAC @ 0.3%',ceil(A*0.003,1000));
+  add('Labour cess @ 1%',ceil(A*0.01,1000));
+  const pre=L.reduce((s,x)=>s+x[1],0);
+  add('GST @ 18% on (Part A + above)',ceil((A+pre)*0.18,1000));
+  add('Consultancy fee @ 2.36% (2% + GST)',ceil(A*0.0236,1000));
+  add('Electrical deposits (LS)',num($('elecLS').value));
+  const run=A+L.reduce((s,x)=>s+x[1],0);
+  add('Establishment & supervision @ 5.9% (5% + GST)',ceil(run*0.059,10000));
+  add('Unforeseen items & rounding off (LS)',num($('unfLS').value));
+  const B=L.reduce((s,x)=>s+x[1],0),T=A+B;
+  $('partB').tBodies[0].innerHTML=[['Sub-total Part A',A,1],...L,['Sub-total Part B',B,1],['TOTAL PROJECT COST',T,1]].map(x=>`<tr${x[2]?' class="tot"':''}><td>${esc(x[0])}</td><td class="n">${rs(x[1])}</td></tr>`).join('');
+  $('estOut').textContent=rs(T)+' ('+(T/1e5).toFixed(2)+' L)';
+  save('items',items);save('estName',$('estName').value);save('ls',{e:$('elecLS').value,u:$('unfLS').value});
+  return {A,L,B,T};
+};
+drawItems();calcEst();
+$('itemT').addEventListener('input',ev=>{const t=ev.target;if(t.dataset.k){items[t.dataset.i][t.dataset.k]=t.value;calcEst()}});
+$('itemT').addEventListener('click',ev=>{const d=ev.target.dataset.idel;if(d!==undefined){items.splice(d,1);drawItems();calcEst()}});
+$('addItem').addEventListener('click',()=>{items.push({d:'',q:0,u:'',r:0});drawItems();calcEst()});
+['elecLS','unfLS','estName'].forEach(id=>$(id).addEventListener('input',calcEst));
+$('copyEst').addEventListener('click',()=>{const r=calcEst();const t=['NAME OF WORK: '+$('estName').value,'LINE ESTIMATE','','S.No\tDescription\tQty\tUnit\tRate\tAmount','PART A - CIVIL WORKS',...items.map((x,i)=>`${i+1}\t${x.d}\t${x.q}\t${x.u}\t${x.r}\t${Math.round(num(x.q)*num(x.r))}`),`\tSub-Total (Part-A)\t\t\t\t${Math.round(r.A)}`,'PART B - STATUTORY AND OTHER PROVISIONS',...r.L.map((x,i)=>`${i+1}\t${x[0]}\t\t\t\t${Math.round(x[1])}`),`\tSub-Total (Part-B)\t\t\t\t${Math.round(r.B)}`,`\tTOTAL PROJECT COST (Part-A + Part-B)\t\t\t\t${Math.round(r.T)}`];copy(t.join('\n'))});
+
+/* ---------- DEVIATION ---------- */
+let dev=load('dev',[{d:'Sample: Earthwork excavation',u:'Cum',r:350,a:200,e:240},{d:'Sample: PCC 1:4:8',u:'Cum',r:5200,a:40,e:35}]);
+const drawDev=()=>{$('devT').tBodies[0].innerHTML=dev.map((r,i)=>`<tr><td><input data-v="d" data-i="${i}" value="${esc(r.d)}"></td><td><input data-v="u" data-i="${i}" value="${esc(r.u)}"></td><td class="n"><input class="n" type="number" data-v="r" data-i="${i}" value="${r.r}"></td><td class="n"><input class="n" type="number" data-v="a" data-i="${i}" value="${r.a}"></td><td class="n"><input class="n" type="number" data-v="e" data-i="${i}" value="${r.e}"></td><td class="n" id="da${i}"></td><td class="n" id="de${i}"></td><td class="n" id="dx${i}"></td><td class="n" id="ds${i}"></td><td><button class="x" data-ddel="${i}" aria-label="Remove">×</button></td></tr>`).join('')};
+const calcDev=()=>{
+  let TA=0,TE=0,TX=0,TS=0;
+  dev.forEach((r,i)=>{const a=num(r.r)*num(r.a),e=num(r.r)*num(r.e),d=e-a;TA+=a;TE+=e;if(d>0)TX+=d;else TS-=d;$('da'+i).textContent=rs(a);$('de'+i).textContent=rs(e);$('dx'+i).textContent=d>0?rs(d):'';$('ds'+i).textContent=d<0?rs(-d):''});
+  const net=TE-TA,pct=TA?net/TA*100:0;
+  $('devOut').textContent=(net>=0?'+ ':'− ')+rs(Math.abs(net)).replace('Rs. ','Rs. ')+' ('+pct.toFixed(2)+'%)';
+  $('devOut').classList.toggle('neg',net>0);
+  $('devSum').innerHTML=[['Agreement amount',rs(TA)],['Executed amount',rs(TE)],['Total excess',rs(TX)],['Total saving',rs(TS)]].map(([k,v])=>`<div class="kv"><span>${k}</span><b>${v}</b></div>`).join('');
+  save('dev',dev);return {TA,TE,TX,TS,net,pct};
+};
+drawDev();calcDev();
+$('devT').addEventListener('input',ev=>{const t=ev.target;if(t.dataset.v){dev[t.dataset.i][t.dataset.v]=t.value;calcDev()}});
+$('devT').addEventListener('click',ev=>{const d=ev.target.dataset.ddel;if(d!==undefined){dev.splice(d,1);drawDev();calcDev()}});
+$('addDev').addEventListener('click',()=>{dev.push({d:'',u:'',r:0,a:0,e:0});drawDev();calcDev()});
+$('copyDev').addEventListener('click',()=>{const r=calcDev();const t=['DEVIATION STATEMENT','S.No\tItem\tUnit\tRate\tAgreement Qty\tExecuted Qty\tAgreement Amt\tExecuted Amt\tExcess\tSaving',...dev.map((x,i)=>{const a=num(x.r)*num(x.a),e=num(x.r)*num(x.e),d=e-a;return `${i+1}\t${x.d}\t${x.u}\t${x.r}\t${x.a}\t${x.e}\t${Math.round(a)}\t${Math.round(e)}\t${d>0?Math.round(d):''}\t${d<0?Math.round(-d):''}`}),`\tTOTAL\t\t\t\t\t${Math.round(r.TA)}\t${Math.round(r.TE)}\t${Math.round(r.TX)}\t${Math.round(r.TS)}`,`\tNet deviation: ${Math.round(r.net)} (${r.pct.toFixed(2)}%)`];copy(t.join('\n'))});
+}
+</script>
+</body>
+</html>
